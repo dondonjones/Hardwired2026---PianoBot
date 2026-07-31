@@ -40,6 +40,10 @@ env/
 .DS_Store
 Thumbs.db
 
+# audio_fft experiment
+audio_fft/output/
+*.mp3
+
 # Serial/Debug logs
 *.log
 

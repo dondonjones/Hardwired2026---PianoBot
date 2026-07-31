@@ -1,0 +1,8 @@
+pyserial
+mido
+numpy
+scipy
+librosa
+matplotlib
+yt-dlp
+pyfluidsynth

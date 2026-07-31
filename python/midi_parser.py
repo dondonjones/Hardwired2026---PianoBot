@@ -22,14 +22,11 @@ def parse_midi(filepath):
     mid = mido.MidiFile(filepath)
     events = []
     current_time = 0.0
-    tempo = 500000  # default 120 BPM
 
     for msg in mid:
-        delta_seconds = mido.tick2second(msg.time, mid.ticks_per_beat, tempo)
-        current_time += delta_seconds
+        current_time += msg.time  # mido already converts ticks to seconds here
 
         if msg.type == 'set_tempo':
-            tempo = msg.tempo
             continue
 
         if msg.type in ('note_on', 'note_off'):

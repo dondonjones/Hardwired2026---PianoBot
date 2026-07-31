@@ -2,11 +2,9 @@ import serial
 import time
 from midi_parser import parse_midi
 
-# ── Config ────────────────────────────────────────────────
-SERIAL_PORT = 'COM3'       # Windows: 'COM3' | Mac/Linux: '/dev/ttyUSB0'
+SERIAL_PORT = '/dev/ttyACM0'  # Windows: 'COM3' | Mac/Linux: '/dev/ttyUSB0'
 BAUD_RATE   = 115200
-MIDI_FILE   = 'python/songs/ode_to_joy.mid'
-# ─────────────────────────────────────────────────────────
+MIDI_FILE   = 'python/songs/ode_to_joy_one_octave.mid'
 
 def play_song(filepath):
     print(f"Parsing {filepath}...")
@@ -39,7 +37,5 @@ def play_song(filepath):
     print("Done.")
 
 if __name__ == '__main__':
+    # to debug events: run via PlatformIO terminal `python python/main.py`
     play_song(MIDI_FILE)
-
-    #debug note: if need to test events are wotking plug into platformIO terminal 'python python/main.py' and check 
-    # the output of the events.
