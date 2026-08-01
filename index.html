@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PIERRE — Automatic Piano Unit</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tonejs/midi/build/Midi.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  html, body { font-family: 'JetBrains Mono', monospace; }
+  ::-webkit-scrollbar { width: 0px; }
+</style>
+</head>
+<body class="bg-[#111113] text-neutral-300 antialiased">
+
+  <div class="h-screen w-screen flex overflow-hidden bg-[#111113]">
+
+    <!-- LEFT PANEL: SONG LIBRARY -->
+    <div class="w-[57%] h-full flex flex-col px-10 pt-10 border-r border-white/[0.06]">
+      <div class="text-xs tracking-[0.25em] text-neutral-500 mb-6 shrink-0 leading-none">
+        SONG LIBRARY&nbsp;&middot;&nbsp;<span id="song-count">22</span>
+      </div>
+
+      <div id="song-list" class="flex-1 overflow-y-auto -mx-5 px-0"></div>
+    </div>
+
+    <!-- RIGHT PANEL: PIERRE UNIT -->
+    <div class="w-[43%] h-full flex flex-col px-11 py-10">
+
+      <div class="shrink-0">
+        <h1 class="text-2xl font-extrabold tracking-tight text-neutral-200 leading-none mt-2">PIERRE</h1>
+        <p class="text-xs tracking-[0.2em] text-neutral-500 mt-2.5 leading-none">THE SELF PLAYING PIANO</p>
+      </div>
+
+      <div class="flex-1"></div>
+
+      <div class="shrink-0">
+        <p id="roll-status" class="text-xs tracking-[0.25em] text-neutral-500 leading-none">NO ROLL LOADED</p>
+        <h2 id="active-song" class="text-4xl font-bold text-neutral-200 mt-3 leading-none">Moonlight Sonata I</h2>
+      </div>
+
+      <div class="flex-1"></div>
+
+      <div class="shrink-0">
+        <button id="load-btn" class="w-full h-[70px] rounded-2xl border border-dashed border-neutral-700 text-neutral-500 text-sm tracking-[0.25em] leading-none hover:text-neutral-400 hover:border-neutral-600 transition-colors">
+          LOAD
+        </button>
+
+        <div class="grid grid-cols-2 gap-5 mt-5">
+          <button id="play-btn" class="h-[92px] rounded-2xl bg-[#3c3b3b] text-neutral-400 font-semibold tracking-[0.2em] text-sm leading-none hover:bg-[#454444] transition-colors">
+            PLAY
+          </button>
+          <button id="stop-btn" class="h-[92px] rounded-2xl border border-neutral-800 text-neutral-500 font-semibold tracking-[0.2em] text-sm leading-none hover:border-neutral-700 hover:text-neutral-400 transition-colors">
+            STOP
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+  const songs = [
+    "Für Elise",
+    "Mission: Impossible",
+    "The Imperial March",
+    "Pirates of the Caribbean",
+    "Moonlight Sonata I",
+    "Moonlight Sonata III",
+    "Bohemian Rhapsody",
+    "Rush E",
+    "Wonderwall",
+    "Interstellar",
+    "Giorno's Theme",
+    "Attack on Titan",
+    "Runaway",
+    "See You Again",
+    "Clocks",
+    "Don't Stop Believin'",
+    "A Thousand Miles",
+    "Eye of the Tiger",
+    "Don't Stop Me Now",
+    "I'm Still Standing",
+    "River Flows in You",
+    "Megalovania"
+  ];
+
+  const DEFAULT_INDEX = 4; // Moonlight Sonata I
+
+  const listEl = document.getElementById('song-list');
+  const activeSongEl = document.getElementById('active-song');
+  const rollStatusEl = document.getElementById('roll-status');
+  const countEl = document.getElementById('song-count');
+
+  countEl.textContent = songs.length;
+
+  function normalizeSongName(name) {
+    return name
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function midiToSolenoid(noteNumber) {
+    const solenoid = noteNumber - 60;
+    return (solenoid >= 0 && solenoid <= 12) ? solenoid : null;
+  }
+
+  function buildEventList(tracks) {
+    const events = [];
+    tracks.forEach(track => {
+      track.notes.forEach(note => {
+        const solenoid = midiToSolenoid(note.midi);
+        if (solenoid === null) return;
+        events.push({ time: note.time, solenoid, state: 1 });
+        events.push({ time: note.time + note.duration, solenoid, state: 0 });
+      });
+    });
+    events.sort((a, b) => {
+      if (a.time !== b.time) return a.time - b.time;
+      return a.state - b.state;
+    });
+    return events;
+  }
+
+  function render(selectedIndex) {
+    listEl.innerHTML = '';
+    songs.forEach((title, i) => {
+      const row = document.createElement('div');
+      const selected = i === selectedIndex;
+      row.className = [
+        'group flex items-center gap-4 h-12 px-5 rounded-lg cursor-pointer select-none border-l-2',
+        selected ? 'bg-[#1f1f21] border-[#8a6b3f]' : 'border-transparent hover:bg-[#19191b]'
+      ].join(' ');
+
+      const num = document.createElement('span');
+      num.className = 'w-6 shrink-0 text-[15px] leading-none ' + (selected ? 'text-[#c59c5c]' : 'text-neutral-600');
+      num.textContent = String(i + 1).padStart(2, '0');
+
+      const name = document.createElement('span');
+      name.className = 'text-[19px] leading-none ' + (selected ? 'text-[#e9cb95] font-medium' : 'text-neutral-300');
+      name.textContent = title;
+
+      row.appendChild(num);
+      row.appendChild(name);
+      row.addEventListener('click', () => select(i));
+      listEl.appendChild(row);
+    });
+  }
+
+  function select(index) {
+    activeSongEl.textContent = songs[index];
+    rollStatusEl.textContent = 'NO ROLL LOADED';
+    render(index);
+  }
+
+  select(DEFAULT_INDEX);
+</script>
+</body>
+</html>
