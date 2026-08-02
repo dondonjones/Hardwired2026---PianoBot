@@ -347,6 +347,25 @@
       rollStatusEl.textContent = 'SERIAL ERROR';
     }
   });
+
+  const stopBtn = document.getElementById('stop-btn');
+  stopBtn.addEventListener('click', async () => {
+    playbackActive = false;
+    if (playbackTimer) {
+      clearTimeout(playbackTimer);
+      playbackTimer = null;
+    }
+    if (serialWriter) {
+      try {
+        await allOff();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    if (currentEvents.length > 0) {
+      rollStatusEl.textContent = 'ROLL LOADED';
+    }
+  });
 </script>
 </body>
 </html>
