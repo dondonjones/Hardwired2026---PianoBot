@@ -128,6 +128,76 @@
     return events;
   }
 
+  const IDB_NAME = 'pierre-fs';
+  const IDB_STORE = 'handles';
+  const DOWNLOADS_KEY = 'downloadsDir';
+
+  function idbOpen() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbGet(key) {
+    const db = await idbOpen();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbSet(key, value) {
+    const db = await idbOpen();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function getDownloadsDirHandle() {
+    const stored = await idbGet(DOWNLOADS_KEY);
+    if (stored) {
+      if (await stored.queryPermission({ mode: 'read' }) === 'granted') return stored;
+      if (await stored.requestPermission({ mode: 'read' }) === 'granted') return stored;
+    }
+    const handle = await window.showDirectoryPicker({ startIn: 'downloads' });
+    await idbSet(DOWNLOADS_KEY, handle);
+    return handle;
+  }
+
+  async function scanMidiFiles(dirHandle) {
+    const map = new Map();
+    for await (const [name, handle] of dirHandle.entries()) {
+      if (handle.kind === 'file' && /\.(mid|midi)$/i.test(name)) {
+        map.set(normalizeSongName(name.replace(/\.(mid|midi)$/i, '')), handle);
+      }
+    }
+    return map;
+  }
+
+  let midiFileMap = null;
+  let currentEvents = [];
+
+  async function loadMidiFile(file, displayName) {
+    try {
+      const buffer = await file.arrayBuffer();
+      const midi = new Midi(buffer);
+      currentEvents = buildEventList(midi.tracks);
+      activeSongEl.textContent = displayName;
+      rollStatusEl.textContent = 'ROLL LOADED';
+    } catch (err) {
+      console.error(err);
+      currentEvents = [];
+      rollStatusEl.textContent = 'NO ROLL LOADED';
+    }
+  }
+
   function render(selectedIndex) {
     listEl.innerHTML = '';
     songs.forEach((title, i) => {
@@ -153,10 +223,29 @@
     });
   }
 
-  function select(index) {
+  async function select(index) {
     activeSongEl.textContent = songs[index];
     rollStatusEl.textContent = 'NO ROLL LOADED';
+    currentEvents = [];
     render(index);
+
+    try {
+      if (!midiFileMap) {
+        const dirHandle = await getDownloadsDirHandle();
+        midiFileMap = await scanMidiFiles(dirHandle);
+      }
+      const match = midiFileMap.get(normalizeSongName(songs[index]));
+      if (!match) {
+        rollStatusEl.textContent = 'SONG NOT FOUND';
+        return;
+      }
+      const file = await match.getFile();
+      await loadMidiFile(file, songs[index]);
+    } catch (err) {
+      console.error(err);
+      // Directory picker denied/cancelled, or permission not granted yet —
+      // leave status as NO ROLL LOADED, set above.
+    }
   }
 
   select(DEFAULT_INDEX);
