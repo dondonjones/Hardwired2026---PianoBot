@@ -59,13 +59,15 @@ const events = buildEventList([
     { midi: 62, time: 1.2, duration: 0.3 },
   ]},
 ]);
-assert.equal(events.length, 5, `expected 5 events (out-of-range note dropped), got ${events.length}`);
+assert.equal(events.length, 6, `expected 6 events (3 valid notes x on+off; out-of-range note drops both its events), got ${events.length}`);
 assert.deepEqual(events[0], { time: 1.0, solenoid: 0, state: 1 });
 assert.deepEqual(events[1], { time: 1.0, solenoid: 1, state: 1 });
 // note off at 1.2 (61's end) and note on at 1.2 (62's start) tie — off must sort first
 assert.deepEqual(events[2], { time: 1.2, solenoid: 1, state: 0 });
 assert.deepEqual(events[3], { time: 1.2, solenoid: 2, state: 1 });
+// two note-offs tie at 1.5 (60's end, 62's end) — stable sort keeps push order: solenoid 0 before solenoid 2
 assert.deepEqual(events[4], { time: 1.5, solenoid: 0, state: 0 });
+assert.deepEqual(events[5], { time: 1.5, solenoid: 2, state: 0 });
 
 console.log('ALL PASS');
 ```
