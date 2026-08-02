@@ -249,6 +249,22 @@
   }
 
   select(DEFAULT_INDEX);
+
+  const loadBtn = document.getElementById('load-btn');
+  loadBtn.addEventListener('click', async () => {
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        startIn: 'downloads',
+        types: [{ description: 'MIDI files', accept: { 'audio/midi': ['.mid', '.midi'] } }],
+      });
+      const file = await handle.getFile();
+      const displayName = file.name.replace(/\.(mid|midi)$/i, '');
+      await loadMidiFile(file, displayName);
+    } catch (err) {
+      console.error(err);
+      // user cancelled the picker — leave current state as-is
+    }
+  });
 </script>
 </body>
 </html>
