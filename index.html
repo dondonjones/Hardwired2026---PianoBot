@@ -183,6 +183,10 @@
 
   let midiFileMap = null;
   let currentEvents = [];
+  let serialPort = null;
+  let serialWriter = null;
+  let playbackTimer = null;
+  let playbackActive = false;
 
   async function loadMidiFile(file, displayName) {
     try {
@@ -224,6 +228,9 @@
   }
 
   async function select(index) {
+    if (playbackActive) {
+      await stopPlayback();
+    }
     activeSongEl.textContent = songs[index];
     rollStatusEl.textContent = 'NO ROLL LOADED';
     currentEvents = [];
@@ -266,17 +273,13 @@
     }
   });
 
-  let serialPort = null;
-  let serialWriter = null;
-  let playbackTimer = null;
-  let playbackActive = false;
-
   async function getSerialPort() {
     if (serialPort) return serialPort;
     const existing = await navigator.serial.getPorts();
     const port = existing[0] || await navigator.serial.requestPort();
     try {
       await port.open({ baudRate: 115200 });
+      await new Promise(resolve => setTimeout(resolve, 2000)); // Arduino resets on DTR toggle when the port opens; mirrors python/main.py's settle wait
       serialPort = port;
       serialWriter = serialPort.writable.getWriter();
       return serialPort;
@@ -314,7 +317,15 @@
       const elapsedMs = performance.now() - startTime;
       const targetMs = event.time * 1000;
       if (elapsedMs >= targetMs) {
-        writeSolenoid(event.solenoid, event.state);
+        writeSolenoid(event.solenoid, event.state).catch(err => {
+          console.error(err);
+          playbackActive = false;
+          if (playbackTimer) {
+            clearTimeout(playbackTimer);
+            playbackTimer = null;
+          }
+          rollStatusEl.textContent = 'SERIAL ERROR';
+        });
         index++;
         step();
       } else {
@@ -336,9 +347,11 @@
     try {
       rollStatusEl.textContent = 'CONNECTING...';
       await getSerialPort();
+      if (!playbackActive) return; // STOP was clicked during CONNECTING...
       rollStatusEl.textContent = 'PLAYING';
       schedulePlayback(currentEvents, () => {
         playbackActive = false;
+        allOff().catch(console.error);
         rollStatusEl.textContent = 'ROLL LOADED';
       });
     } catch (err) {
@@ -348,8 +361,7 @@
     }
   });
 
-  const stopBtn = document.getElementById('stop-btn');
-  stopBtn.addEventListener('click', async () => {
+  async function stopPlayback() {
     playbackActive = false;
     if (playbackTimer) {
       clearTimeout(playbackTimer);
@@ -362,6 +374,11 @@
         console.error(err);
       }
     }
+  }
+
+  const stopBtn = document.getElementById('stop-btn');
+  stopBtn.addEventListener('click', async () => {
+    await stopPlayback();
     if (currentEvents.length > 0) {
       rollStatusEl.textContent = 'ROLL LOADED';
     }
