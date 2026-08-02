@@ -265,6 +265,74 @@
       // user cancelled the picker — leave current state as-is
     }
   });
+
+  let serialPort = null;
+  let serialWriter = null;
+  let playbackTimer = null;
+  let playbackActive = false;
+
+  async function getSerialPort() {
+    if (serialPort) return serialPort;
+    const existing = await navigator.serial.getPorts();
+    serialPort = existing[0] || await navigator.serial.requestPort();
+    await serialPort.open({ baudRate: 115200 });
+    serialWriter = serialPort.writable.getWriter();
+    return serialPort;
+  }
+
+  async function writeSolenoid(solenoid, state) {
+    await serialWriter.write(new Uint8Array([solenoid, state]));
+  }
+
+  async function allOff() {
+    for (let i = 0; i < 13; i++) {
+      await writeSolenoid(i, 0);
+    }
+  }
+
+  function schedulePlayback(events, onDone) {
+    const startTime = performance.now();
+    let index = 0;
+
+    function step() {
+      if (!playbackActive) return;
+      if (index >= events.length) {
+        onDone();
+        return;
+      }
+      const event = events[index];
+      const elapsedMs = performance.now() - startTime;
+      const targetMs = event.time * 1000;
+      if (elapsedMs >= targetMs) {
+        writeSolenoid(event.solenoid, event.state);
+        index++;
+        step();
+      } else {
+        playbackTimer = setTimeout(step, targetMs - elapsedMs);
+      }
+    }
+
+    step();
+  }
+
+  const playBtn = document.getElementById('play-btn');
+  playBtn.addEventListener('click', async () => {
+    if (playbackActive || currentEvents.length === 0) return;
+    try {
+      rollStatusEl.textContent = 'CONNECTING...';
+      await getSerialPort();
+      playbackActive = true;
+      rollStatusEl.textContent = 'PLAYING';
+      schedulePlayback(currentEvents, () => {
+        playbackActive = false;
+        rollStatusEl.textContent = 'ROLL LOADED';
+      });
+    } catch (err) {
+      console.error(err);
+      playbackActive = false;
+      rollStatusEl.textContent = 'SERIAL ERROR';
+    }
+  });
 </script>
 </body>
 </html>
