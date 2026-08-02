@@ -354,10 +354,20 @@ git commit -m "Wire LOAD button to a manual Downloads-folder file picker"
   async function getSerialPort() {
     if (serialPort) return serialPort;
     const existing = await navigator.serial.getPorts();
-    serialPort = existing[0] || await navigator.serial.requestPort();
-    await serialPort.open({ baudRate: 115200 });
-    serialWriter = serialPort.writable.getWriter();
-    return serialPort;
+    const port = existing[0] || await navigator.serial.requestPort();
+    try {
+      await port.open({ baudRate: 115200 });
+      serialPort = port;
+      serialWriter = serialPort.writable.getWriter();
+      return serialPort;
+    } catch (err) {
+      // Don't leave a half-opened port cached — a later PLAY click must
+      // retry the full open sequence instead of short-circuiting on a
+      // stale, unusable serialPort/serialWriter pair.
+      serialPort = null;
+      serialWriter = null;
+      throw err;
+    }
   }
 
   async function writeSolenoid(solenoid, state) {
@@ -398,10 +408,14 @@ git commit -m "Wire LOAD button to a manual Downloads-folder file picker"
   const playBtn = document.getElementById('play-btn');
   playBtn.addEventListener('click', async () => {
     if (playbackActive || currentEvents.length === 0) return;
+    // Set synchronously, before any await, so a second click dispatched
+    // while this handler is still awaiting the serial connection sees
+    // playbackActive === true immediately and is rejected by the guard
+    // above rather than starting a second concurrent playback loop.
+    playbackActive = true;
     try {
       rollStatusEl.textContent = 'CONNECTING...';
       await getSerialPort();
-      playbackActive = true;
       rollStatusEl.textContent = 'PLAYING';
       schedulePlayback(currentEvents, () => {
         playbackActive = false;
