@@ -26,9 +26,9 @@ Five boards give 80 channels. A full 88-key piano needs **7 boards** at one octa
 
 ## Check in the placement preview
 
-The rotations are already corrected, so most parts should look right. Check these, and turn any part that is wrong in the viewer:
+The rotations were checked against JLC's own preview on 28 December 2026. Q17 and U5 were 180° out in the first file and are now corrected. Check these again before you pay:
 
-1. **Q17 and U5 first.** Their rotation is my best guess, because I couldn't see JLC's drawing of them. The wide metal tab must sit on the large pad: both tabs face **left**, towards J1.
+1. Q17 and U5: the wide metal tab sits on the large pad and faces **left**, towards J1.
 2. U1 to U4: the pin 1 dot matches the small triangle on the board.
 3. Q1 to Q16: the single leg points towards the coil terminal.
 4. D1 to D16, D17 and D35: the stripe matches the bar on the board drawing.
