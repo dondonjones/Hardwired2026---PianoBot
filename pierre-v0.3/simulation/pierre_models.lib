@@ -1,0 +1,15 @@
+* Pierre the Piano - SPICE models for one driver channel (ngspice / KiCad simulator)
+* These are hand-fitted approximations to the datasheet typical values, not vendor models.
+
+* AO3400A, 30 V N-MOSFET, SOT-23 (Alpha & Omega)
+* Fitted to: Vgs(th) ~1.05 V, Rds(on) ~25 mOhm @ Vgs 4.5-5 V, ~50 mOhm @ 2.5 V,
+* Ciss ~630 pF, Crss ~50 pF, body diode, ~33 V avalanche.
+.model AO3400A VDMOS(Vto=1.05 Kp=17 Rd=6m Rs=4m Rg=1.5 lambda=0.01
++ Cgs=560p Cgdmax=300p Cgdmin=45p A=0.5 Cjo=110p Is=1e-12 Rb=20m
++ BV=33 Ibv=250u)
+
+* SS34, 40 V 3 A Schottky (flyback clamp). Vf ~0.38 V at 1 A.
+.model SS34 D(Is=5u Rs=30m N=1.1 Cjo=300p M=0.5 Vj=0.4 BV=40 Ibv=1m)
+
+* Red 0603 indicator LED, Vf ~1.9 V at 2 mA
+.model LED_RED D(Is=1e-19 N=1.75 Rs=5 Cjo=20p BV=5 Ibv=10u)
