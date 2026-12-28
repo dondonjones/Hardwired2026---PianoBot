@@ -1,4 +1,4 @@
-# Pierre firmware 0.3.3: setup
+# Pierre firmware 0.3.4: setup
 
 > **Upload the firmware before the 12 V supply is ever connected, and keep a 12 V off switch within reach.**
 > **Never connect the 19 V Toshiba adapter (ADP-30JH) straight to a board.** The boards and coils need 12 V. See "Your 12 V supply" below.

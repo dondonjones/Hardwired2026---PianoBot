@@ -276,10 +276,10 @@ FP = dict(
     FUSE="pierre:Fuseholder_Blade_ATO_XFCN_XF-507P",  # v0.2: LCSC C668119, JLC wave-solders it
     JP="Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm",
     MH="MountingHole:MountingHole_3.2mm_M3")
-LC = dict(R100="C22775", R33="C23140", R10k="C25804", R100k="C25803", R4k7="C23162", R1k="C21190",
+LC = dict(R100="C22775", R33="C23140", R10k="C25804", R33k="C4216", R4k7="C23162", R1k="C21190",
           C100n="C14663", C10u="C15850", Q="C20917", SS34="C8678", TVS="C83846", LED="C2286",
           HC595="C5947", HC125="C5598", HC123="C5597", REG="C9070", PFET="C28969", ZEN="C43491",
-          R470="C23179", C1u="C15849", C1000u="C439892", J1="C474952", IDC="C5665", JC="C474892", F1="C668119")
+          R470="C23179", C1000u="C439892", J1="C474952", IDC="C5665", JC="C474892", F1="C668119")
 
 # ---------------------------------------------------------------- control / power section
 text(15.24, 15.24, "PIERRE  -  ONE-OCTAVE SOLENOID DRIVER  (16 ch, chainable)", 2.54)
@@ -290,7 +290,7 @@ text(15.24, 20.32,
      "(edge boards use them: A0-B0 on the lowest board, C8 on the top one -> 7 boards cover 88 keys).\\n"
      "Chain: J3 IN -> 595s -> J4 OUT. CLK, LATCH, ENABLE and DOUT are re-driven by U4 (74HC125) on every board.\\n"
      "ENABLE is ACTIVE HIGH (v0.2 was active low: never mix v0.2 and v0.3 in one chain). Low, open or unpowered controller = all coils off.\\n"
-     "U3 (74HC123): each LATCH pulse holds the outputs on for about 45 ms. If the pulses stop, this board turns its coils off. ENABLE must not be PWMed.\\n"
+     "U3 (74HC123): each LATCH pulse holds the outputs on for about 1.5 ms. If the pulses stop, this board turns its coils off. ENABLE must not be PWMed.\\n"
      "Uno wiring: D11(MOSI)=DATA, D13(SCK)=CLK, D10=LATCH, D9=ENABLE. Dim held coils through the shift-register data.")
 
 x0, y0 = 30.48, 50.8
@@ -383,12 +383,12 @@ place("PMOS", 157.48, yb + 7.62, {"1": "RP_G", "2": "+12V_FUSED", "3": "+12V"}, 
 place("D_Zener", 177.8, yb + 7.62, {"1": "+12V", "2": "RP_G"}, "BZT52C12", FP["SOD123"], LC["ZEN"], ref="D35")
 place("R", 198.12, yb + 7.62, {"1": "RP_G", "2": "GND"}, "10k", FP["R"], LC["R10k"], ref="R63")
 
-text(220.98, yb - 16.51, "ENABLE + 45 ms TIMEOUT  (t = 0.45 x R62 x C24; coils go off if LATCH pulses stop)", 1.524)
+text(220.98, yb - 16.51, "ENABLE + 1.5 ms TIMEOUT  (t = 0.45 x R62 x C24; coils go off if LATCH pulses stop)", 1.524)
 place("74HC123", 254.0, yb + 10.16, {"1": "GND", "2": "LATCH_IN", "3": "EN_IN", "14": "T_C", "15": "T_RC", "9": "+5V",
                                     "10": "GND", "11": "GND", "16": "+5V", "8": "GND", "13": None, "4": "~{OE}",
                                     "6": None, "7": None, "5": None, "12": None}, "74HC123D", FP["SO16"], LC["HC123"], ref="U3")
-place("R", 287.02, yb + 2.54, {"1": "+5V", "2": "T_RC"}, "100k", FP["R"], LC["R100k"], ref="R62")
-place("C", 299.72, yb + 2.54, {"1": "T_RC", "2": "T_C"}, "1uF", FP["C"], LC["C1u"], ref="C24")
+place("R", 287.02, yb + 2.54, {"1": "+5V", "2": "T_RC"}, "33k", FP["R"], LC["R33k"], ref="R62")
+place("C", 299.72, yb + 2.54, {"1": "T_RC", "2": "T_C"}, "100nF", FP["C"], LC["C100n"], ref="C24")
 place("C", 312.42, yb + 2.54, {"1": "+5V", "2": "GND"}, "100nF", FP["C"], LC["C100n"], ref="C25")
 place("R", 325.12, yb + 2.54, {"1": "EN_IN", "2": "GND"}, "10k", FP["R"], LC["R10k"], ref="R64")
 

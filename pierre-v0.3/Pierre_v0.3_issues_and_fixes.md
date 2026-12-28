@@ -24,7 +24,7 @@ v0.3 is a 12 V board, to go with the regulated **12 V, 10 A supply** you are buy
 | # | Issue | What was done | Check |
 |---|---|---|---|
 | 1 | Coils can turn on when the controller has no power | Enable is now active-high with a pull-down on every board. No power, or no cable, means off | Traced in the netlist |
-| 2 | Coils can turn on at random at power-up | Added a timer chip (U3, 74HC123). Outputs work only while the Uno keeps sending updates, and go off about 45 ms after it stops. The firmware also resends every coil state every 0.25 ms | Firmware simulated with this timer: 400 random startups, no coil came on |
+| 2 | Coils can turn on at random at power-up | Added a timer chip (U3, 74HC123). Outputs work only while the Uno keeps sending updates, and go off about 1.5 ms after it stops. The firmware also resends every coil state every 0.25 ms | Firmware simulated with this timer: 400 random startups, no coil came on |
 | 3 | Mounting screws can short 12 V to ground | No copper near the holes, on either side | Nearest copper is 4.34 mm from each hole centre (the review asked for 4 mm) |
 | 4 | 20 parts have the wrong rotation in the placement file | All 20 corrected with the review's angles. The new U3 follows the same rule as the other logic chips | Checked in JLC's preview. Q17 and U5, both new parts, were 180° out in the first v0.3 file, then 1.8 mm too far left. Both are corrected, and a fresh preview shows them on their pads |
 | 5 | The 15 A fuse doesn't protect the board | Now 10 A at most, and the board's label says so. The firmware allows 8 coils per board | A 10 A fuse can also carry a little over 10 A for a long time, so the 8-coil limit matters |
@@ -78,13 +78,13 @@ v0.3 is a 12 V board, to go with the regulated **12 V, 10 A supply** you are buy
 ## Where the board review was incomplete
 
 - **Issue 2:** it blames the reset pins being tied to 5 V. Wiring them up wouldn't have helped, because reset on a 74HC595 doesn't clear its outputs. That is why v0.3 uses a timer.
-- **Issue 2, remaining gap:** if the enable line is already high at the moment 12 V arrives, the timer could allow one burst of up to about 45 ms. The firmware only raises enable while a note is playing.
+- **Issue 2, remaining gap:** if the enable line is already high at the moment 12 V arrives, the timer could allow one burst of up to about 1.5 ms, too short to move a key. The firmware only raises enable while a note is playing.
 
 ## What the firmware work changed on the board
 
 | Firmware finding | Board response |
 |---|---|
-| The latch pulses every 0.25 ms | The board timer runs from the latch. 45 ms leaves plenty of margin |
+| The latch pulses every 0.25 ms | The board timer runs from the latch and switches the coils off after about 1.5 ms without one. A later review found the first timing parts (100k and 1 µF) needed updates at least 4.8 ms apart, outside the chip's datasheet. R62 is now 33k and C24 is 100 nF, which need only 0.2 ms. All 29 firmware tests pass with the new timing |
 | Enable is on only while a note plays, and is never used for dimming | Suits the timer. **Don't dim through enable**, because each off pulse stops the outputs until the next latch |
 | Held notes are dimmed to 37.5 % at 500 Hz | Simulated on v0.3. Coil heat falls from about 12 W to 1.7 W, assuming a 12 Ω, 15 mH coil |
 | The whole piano may draw as much as 8 coils at full power, and a dimmed coil counts as 6/16 | Matches the 12 V, 10 A supply. Each board still allows at most 8 coils, to suit its 10 A fuse |
@@ -134,7 +134,7 @@ All 17 issues have been addressed. Three of them (8, 9 and 11) only take effect 
 | 1 | P1 | Coils that come on at random are never corrected | Every coil's state is resent every 0.25 ms. The enable line is on only while a note plays | 400 random startups with 12 V applied last: no coil came on. Noise during a note was cleared within 1 ms |
 | 2 | P1 | Extra boards run uncontrolled | `NUM_BOARDS` is now 7 | Correct with 1, 2 and 7 boards connected |
 | 3 | P1 | The 2-second cutoff can be bypassed | Each coil has a heat count that rises with power and falls slowly. At the limit it is cut off until it has cooled to half | One key repeated 4 times a second for 60 s: powered 15.2 % of the time on v0.2 and 14.5 % on v0.3. The review measured 99.9 % before |
-| 4 | P1 | Nothing restarts the Uno if it freezes | The watchdog restarts it after 250 ms. It is only reset once every coil has been checked | Simulated Uno chip restarted 255 ms after a freeze. On v0.3 the board's own timer should cut the coils sooner, after about 45 ms (30 to 60 ms with part tolerances) |
+| 4 | P1 | Nothing restarts the Uno if it freezes | The watchdog restarts it after 250 ms. It is only reset once every coil has been checked | Simulated Uno chip restarted 255 ms after a freeze. On v0.3 the board's own timer should cut the coils sooner, after about 1.5 ms |
 | 5 | P1 | No limit on how many coils are on at once | At most 8 coils on per board. Across the piano, at most the power of 8 full coils, to suit a 12 V, 10 A supply. A held note on v0.3 counts as 37.5 % of a coil. Extra notes are refused and reported | Never went over the set power. With the limit at 2, a loud 4-note chord played 2 notes on v0.2 and 3 on v0.3 |
 | 6 | P2 | One lost or extra byte breaks later notes | New 4-byte message with a start marker and a check value. If a message is damaged, the computer resends every release | 300 damaged messages: the next note always played, and no wrong key did |
 | 7 | P2 | Fast repeated notes never release the key | At least 40 ms pressed and 40 ms released. The next strike waits if needed | Release was 38 to 46 ms |
@@ -178,7 +178,7 @@ The heat limit is strict on purpose, because sellers disagree about what this so
 ### Matching the board
 
 - `BOARD_REV` picks the enable polarity: 3 for v0.3 (high is on), 2 for v0.2 (low is on). Never mix the two in one chain.
-- v0.3's timer needs a latch pulse at least every 10 ms. The firmware sends one about every 0.25 ms.
+- v0.3's timer needs a latch pulse at least every 1 ms. The firmware sends one about every 0.25 ms.
 
 ### How it was tested
 

@@ -1,7 +1,7 @@
 // Pierre - Uno firmware for chained one-octave solenoid driver boards.
 // Settings are in include/config.h. Setup and wiring are in SETUP.md.
 //
-// How it works: time is cut into 0.25 ms slots, 8 slots to a 2 ms frame. Every
+// How it works: time is cut into 0.26 ms slots, 8 slots to a 2 ms frame. Every
 // slot sends the state of EVERY coil to the boards, whether or not anything
 // changed, then updates one eighth of the coils. Switching a coil on in only
 // some of the 8 slots is what dims it.
@@ -17,13 +17,13 @@
 
 #pragma GCC optimize("O2")   // faster than the Arduino default of small size
 
-#define FW_VERSION "0.3.3"
+#define FW_VERSION "0.3.4"
 
 const uint8_t CH_PER_BOARD = 16;
 const uint8_t NUM_CH    = NUM_BOARDS * CH_PER_BOARD;
 const uint8_t NUM_BYTES = NUM_BOARDS * 2;
 const uint8_t SLOTS     = 8;
-const uint16_t SLOT_US  = 250;
+const uint16_t SLOT_US  = 260;   // never less: v0.3's board timer may ignore closer latch pulses
 
 const uint8_t PIN_LATCH  = 10;   // -> J3 pin 7
 const uint8_t PIN_ENABLE = 9;    // -> J3 pin 9
@@ -372,13 +372,11 @@ void setup() {
 }
 
 void loop() {
-    uint16_t late = (uint16_t)micros() - slotDue;
+    uint16_t now = micros();
+    uint16_t late = now - slotDue;
     if (late < 0x8000) {
-        if (late > 4 * SLOT_US) {            // too far behind to catch up
-            slotDue += late;
-            report(REP_LATE, late > 25500 ? 255 : late / 100);
-        }
-        slotDue += SLOT_US;
+        if (late > 1000) report(REP_LATE, late > 25500 ? 255 : late / 100);
+        slotDue = now + SLOT_US;             // a full slot from now: never rush to catch up
         runSlot();
     }
     sendReports();

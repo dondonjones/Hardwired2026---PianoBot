@@ -123,12 +123,23 @@ class SafetyP1(unittest.TestCase):
             s.l.sim_freeze(); s.l.sim_clear_stats()
             s.run(300)
             self.assertEqual(s.l.sim_wdt(), 1)
-            print(f"\n  v0.{rev}: coil stayed on {s.l.sim_on_ms(0):.0f} ms after a freeze", end="")
-            self.assertLess(s.l.sim_on_ms(0), 260 if rev == 2 else 31)
+            print(f"\n  v0.{rev}: coil stayed on {s.l.sim_on_ms(0):.1f} ms after a freeze", end="")
+            self.assertLess(s.l.sim_on_ms(0), 260 if rev == 2 else 2)
             s.run(500)
             self.assertEqual(s.lit(), set())
             s.note(1); s.run(20)
             self.assertEqual(s.lit(), {1})
+
+    def dropouts(self, **timer):
+        """Times a v0.3 coil loses power by mistake during a 1.9 s full-power hold."""
+        s = Sim(3, DIMMING=0, **timer)
+        s.note(0); s.run(1900)
+        return s.l.sim_rises(0) - 1
+
+    def test_04_board_timer_holds(self):
+        self.assertEqual(self.dropouts(), 0)
+        self.assertEqual(self.dropouts(TIMER_US=1100, RETRIGGER_US=250), 0)       # worst part tolerances
+        self.assertGreater(self.dropouts(TIMER_US=45000, RETRIGGER_US=4800), 0)   # first v0.3 parts: 100k, 1 uF
 
     def test_05_coil_limits(self):
         s = Sim(3)

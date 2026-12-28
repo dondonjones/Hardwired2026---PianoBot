@@ -13,7 +13,15 @@ static int      boards;
 static uint8_t  shiftReg[32], latched[32];
 static uint8_t  pinLevel[20], pinIsOutput[20];
 static bool     power12 = true;
-static double   lastLatch = -1e9;         // v0.3 board timeout, restarted by LATCH
+// v0.3 board timer (74HC123, R62 = 33k, C24 = 100 nF), restarted by LATCH.
+#ifndef TIMER_US
+#define TIMER_US 1485                     // coils go off this long after the last restart
+#endif
+#ifndef RETRIGGER_US
+#define RETRIGGER_US 198                  // a pulse this soon after another may not count
+#endif
+static double   lastLatch = -1e9;         // the last pulse that restarted the timer
+static double   lastPulse = -1e9;         // the last pulse of any kind
 static bool     timeoutOn = false;
 static std::deque<uint8_t> rx; static std::deque<uint8_t> tx;
 static double   txFreeAt;
@@ -28,7 +36,7 @@ static bool enabled() {
 }
 static bool alive() {
     if (!power12 || !enabled()) return false;
-    return BOARD_REV < 3 || (timeoutOn && now_us - lastLatch < 30000);
+    return BOARD_REV < 3 || (timeoutOn && now_us - lastLatch < TIMER_US);
 }
 static void look() {                      // record what every coil is doing now
     bool a = alive(); int count = 0, edges = 0;
@@ -58,7 +66,10 @@ void pinMode(uint8_t p, uint8_t m) { pinIsOutput[p] = m; look(); }
 void digitalWrite(uint8_t p, uint8_t v) {
     if (p == PIN_LATCH && v && !pinLevel[p]) {
         memcpy(latched, shiftReg, sizeof latched);
-        lastLatch = now_us; timeoutOn = enabled();
+        // Worst case: while the timer runs, a pulse too close to the one before is ignored.
+        bool running = timeoutOn && now_us - lastLatch < TIMER_US;
+        if (!running || now_us - lastPulse >= RETRIGGER_US) { lastLatch = now_us; timeoutOn = enabled(); }
+        lastPulse = now_us;
     }
     pinLevel[p] = v;
     if (p == PIN_ENABLE && !enabled()) timeoutOn = false;
@@ -95,7 +106,7 @@ static void restartUno() {                // pins float, then setup() runs again
 extern "C" {
 void sim_start(int n, int seed, double startUs, int cold) {
     boards = n; now_us = startUs; srand(seed); power12 = true; frozen = false; wdtFired = 0; peakOn = peakEdges = 0;
-    tx.clear(); txFreeAt = 0; lastLatch = -1e9; edgeTime = -1; loop_cost = 8;
+    tx.clear(); txFreeAt = 0; lastLatch = lastPulse = -1e9; edgeTime = -1; loop_cost = 8;
     for (int i = 0; i < 32; i++) shiftReg[i] = latched[i] = rand();
     for (int c = 0; c < 256; c++) { lit[c] = false; litTime[c] = 0; offAt[c] = -1e12; onAt[c] = 0; minOff[c] = minOn[c] = 1e12; rises[c] = 0; }
     if (cold) { kept.markA = rand(); for (int c = 0; c < NUM_CH; c++) kept.heat[c] = rand(); }
