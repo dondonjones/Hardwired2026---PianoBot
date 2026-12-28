@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "pierre")(type "KiCad")(uri "${KIPRJMOD}/pierre.pretty")(options "")(descr "Pierre driver board footprints"))
+)

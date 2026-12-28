@@ -1,0 +1,44 @@
+* Pierre the Piano - one channel of the v0.3 octave driver board (standalone ngspice)
+* Run:  ngspice -b pierre_channel_v0.3_hold.cir     (or open the .kicad_sch in KiCad > Inspect > Simulator)
+.include pierre_models.lib
+.param LCOIL=15m RCOIL=12
+
+* 12 V supply (ideal brick)
+V12   P12 0 DC 12
+
+* 74HC595 output: 500 Hz dimming, 37.5 % on (firmware hold level), ~50 ohm output resistance
+VQ    Q0  0 PULSE(0 5 1m 6n 6n 0.75m 2m)
+RDRV  Q0  Q  50
+RG    Q   G  470
+RPD   G   0  10k
+
+* JF-0530B coil: 12 ohm in series with an assumed inductance
+VCS   P12 CS 0
+RC    CS  C1 {RCOIL}
+LC    C1  D  {LCOIL}
+
+* Low-side switch, source sense (0 V)
+M1    D   G  S  AO3400A
+VSNS  S   0  0
+
+* Flyback clamp across the coil
+D1    D   P12 SS34
+
+* Channel LED: +12 V -> 4.7k -> LED -> drain
+RLED  P12 L1 4.7k
+DLED  L1  D  LED_RED
+
+.options method=gear
+.tran 1u 100m 0 2u
+.control
+run
+let icoil = i(VCS)
+let imos = i(VSNS)
+let pq = v(d)*imos
+meas tran iavg AVG icoil from=60m to=100m
+meas tran irms RMS icoil from=60m to=100m
+meas tran pq_avg AVG pq from=60m to=100m
+set wr_singlescale
+wrdata pierre_channel_v0.3_hold_out.txt v(d) v(g) icoil imos pq 
+.endc
+.end
